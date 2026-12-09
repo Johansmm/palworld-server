@@ -41,6 +41,25 @@ Each folder has its own server install (~5 GB, downloaded on first start).
 
 Edit `PAL_DATA_DIR`, then `docker compose up -d palworld`.
 
+## Backups
+
+While the server runs, the image backs up `Pal/Saved` every hour to
+`data/<world>/backups/palworld-save-<date>.tar.gz`. Manual backup: `docker compose exec palworld backup`.
+
+### Restore
+
+Don't use the image's `restore` script: in v2.8.1 it aborts when the server stops quickly.
+
+```sh
+docker compose stop palworld
+cd data/main/Pal
+mv Saved Saved.before-restore-$(date +%F_%H-%M-%S)
+tar -xzf ../backups/palworld-save-<date>.tar.gz
+cd - && docker compose up -d palworld
+```
+
+Delete `Saved.before-restore-*` once the restored world looks right.
+
 ## Import a world from another server
 
 Follow the image's [migration guide](https://github.com/thijsvanloef/palworld-server-docker/blob/main/migration/README.md)
