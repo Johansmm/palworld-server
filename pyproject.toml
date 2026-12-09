@@ -1,18 +1,26 @@
 [project]
 name = "palworld-server"
 version = "0.1.0"
-description = "Palworld dedicated server"
+description = "Palworld dedicated server + PalBot"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "aiohttp>=3.14,<4",
+    "discord-py>=2.7,<3",
+]
 
 [dependency-groups]
 dev = [
     "pytest>=8",
+    "pytest-asyncio>=1.5",
     "ruff>=0.8",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["bot"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 line-length = 100
+src = ["bot"]

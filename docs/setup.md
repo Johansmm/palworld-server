@@ -21,12 +21,26 @@ Remove: `Remove-NetFirewallHyperVRule -Name 'Palworld-8211-UDP'`.
 
 - Reserve a fixed LAN IP for this PC (DHCP reservation).
 - Forward one external UDP port of your choice to that IP, port `8211`. Nothing else.
+- If it isn't `8211`, set it as `PUBLIC_PORT` in `.env` (PalBot shows it).
+
+## Discord
+
+- PalBot's token goes in `PALBOT_TOKEN`: [Developer Portal](https://discord.com/developers/applications)
+  → the application → Bot → Reset Token. New bot: see
+  [Creating a Bot Account](https://discordpy.readthedocs.io/en/stable/discord.html); invite it
+  with the scopes `bot` and `applications.commands`.
+- Right-click → Copy ID for the server (`DISCORD_GUILD_ID`) and the backups channel
+  (`DISCORD_BACKUP_CHANNEL_ID`). Needs
+  [Developer Mode](https://support.discord.com/hc/en-us/articles/206346498).
+- In the backups channel, give the `PalBot` role: View channel, Send messages, Attach files,
+  Read message history.
 
 ## Repo
 
 ```sh
-cp .env.example .env   # fill in secrets
-docker compose create palworld
+cp .env.example .env       # fill in secrets and IDs
+docker compose create      # server (stays stopped), bot and docker-proxy; builds the bot
+docker compose up -d bot   # starts the bot and docker-proxy; both restart with Docker
 ```
 
 ## Change a game setting
@@ -39,12 +53,18 @@ The server restarts with the new value.
 `PAL_DATA_DIR` in `.env` selects the folder: `./data/main` (real) or `./data/test` (test).
 Each folder has its own server install (~5 GB, downloaded on first start).
 
-Edit `PAL_DATA_DIR`, then `docker compose up -d palworld`.
+Edit `PAL_DATA_DIR`, then `docker compose up -d palworld bot` (the bot mounts that world's backups).
 
 ## Backups
 
-While the server runs, the image backs up `Pal/Saved` every hour to
-`data/<world>/backups/palworld-save-<date>.tar.gz`. Manual backup: `docker compose exec palworld backup`.
+- While the server runs, the image backs up `Pal/Saved` every hour to
+  `data/<world>/backups/palworld-save-<date>.tar.gz`.
+- PalBot backs up on every stop (`/stop` or auto-stop), keeps the newest `BACKUP_KEEP`, and
+  posts each one to the Discord channel `DISCORD_BACKUP_CHANNEL_ID` (newest `BACKUP_KEEP` kept).
+  Leave it empty while testing to skip the upload.
+  Its backups have no `PalWorldSettings.ini` (it holds the passwords); the server regenerates
+  it from `world.env` and `.env` on start.
+- Manual backup: `docker compose exec palworld backup`.
 
 ### Restore
 
@@ -54,7 +74,7 @@ Don't use the image's `restore` script: in v2.8.1 it aborts when the server stop
 docker compose stop palworld
 cd data/main/Pal
 mv Saved Saved.before-restore-$(date +%F_%H-%M-%S)
-tar -xzf ../backups/palworld-save-<date>.tar.gz
+tar -xzf ../backups/palworld-save-<date>.tar.gz   # or the path of a file downloaded from Discord
 cd - && docker compose up -d palworld
 ```
 
