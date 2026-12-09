@@ -1,0 +1,10 @@
+# Secrets
+.env
+
+# Server files, saves and backups
+data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
