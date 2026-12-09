@@ -1,0 +1,39 @@
+name: palworld
+
+services:
+  palworld:
+    image: thijsvanloef/palworld-server-docker:v2.8.1
+    container_name: palworld
+    # Never auto-start: the server runs only when started on demand.
+    restart: "no"
+    # SIGTERM triggers the image's save + REST shutdown; give it time.
+    stop_grace_period: 2m
+    ports:
+      # Game port, the only one forwarded by the router.
+      - "8211:8211/udp"
+      # REST API (8212) is not published: it is only reachable inside Docker.
+    env_file:
+      - world.env
+    environment:
+      PUID: 1000
+      PGID: 1000
+      PORT: 8211
+      SERVER_NAME: ${SERVER_NAME:-Palworld}
+      # External port the router forwards to 8211; set in .env.
+      PUBLIC_PORT: ${PUBLIC_PORT:-8211}
+      TZ: ${TZ:-Europe/Paris}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      SERVER_PASSWORD: ${SERVER_PASSWORD:?set SERVER_PASSWORD in .env}
+      COMMUNITY: "false"
+      MOD_ENABLED: "false"
+      # Checks Steam on every start; downloads only when a new build exists.
+      UPDATE_ON_BOOT: "true"
+      AUTO_UPDATE_ENABLED: "false"
+      AUTO_REBOOT_ENABLED: "false"
+      AUTO_PAUSE_ENABLED: "false"
+      # Hourly backups while running (cron lives in this container).
+      BACKUP_ENABLED: "true"
+      BACKUP_CRON_EXPRESSION: "0 * * * *"
+      DELETE_OLD_BACKUPS: "false"
+    volumes:
+      - ${PAL_DATA_DIR:-./data/main}:/palworld
