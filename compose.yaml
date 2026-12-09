@@ -37,3 +37,33 @@ services:
       DELETE_OLD_BACKUPS: "false"
     volumes:
       - ${PAL_DATA_DIR:-./data/main}:/palworld
+
+  # Filters the Docker API: the bot may only inspect, start and stop palworld.
+  docker-proxy:
+    image: wollomatic/socket-proxy:1.14.0
+    container_name: palbot-docker-proxy
+    restart: unless-stopped
+    read_only: true
+    mem_limit: 64M
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges
+    user: "65534:${DOCKER_GID:-986}"
+    command:
+      - "-loglevel=info"
+      - "-listenip=0.0.0.0"
+      - "-allowfrom=palbot"
+      - "-allowGET=^(/v1\\.[0-9]+)?/containers/palworld/json$"
+      - "-allowPOST=^(/v1\\.[0-9]+)?/containers/palworld/(start|stop)$"
+      - "-watchdoginterval=300"
+      - "-stoponwatchdog"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api
+
+networks:
+  # Internal only: no internet, no host ports. Bot <-> proxy.
+  docker-api:
+    internal: true

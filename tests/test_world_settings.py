@@ -1,4 +1,3 @@
-import json
 import subprocess
 import urllib.request
 from pathlib import Path
@@ -13,16 +12,9 @@ WORLD_ENV_KEYS = [
 
 
 @pytest.fixture(scope="module")
-def compose_service() -> dict:
-    # Compose resolves world.env exactly as the container sees it; dummy secrets satisfy ":?".
-    out = subprocess.run(
-        ["docker", "compose", "--env-file", "/dev/null", "config", "--format", "json"],
-        env={"PATH": "/usr/bin:/bin", "ADMIN_PASSWORD": "x", "SERVER_PASSWORD": "y"},
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return json.loads(out.stdout)["services"]["palworld"]
+def compose_service(compose_config) -> dict:
+    # Compose resolves world.env exactly as the container sees it.
+    return compose_config["services"]["palworld"]
 
 
 @pytest.fixture(scope="module")
@@ -52,13 +44,18 @@ def render(compose_service):
     return _render
 
 
+@pytest.fixture(scope="module")
+def baseline(compose_service, render) -> dict[str, str]:
+    return render(compose_service["environment"])
+
+
 @pytest.mark.parametrize("env_var", [pytest.param(k, id=k) for k in WORLD_ENV_KEYS])
-def test_world_env_setting_reaches_ini(env_var, compose_service, render):
+def test_world_env_setting_reaches_ini(env_var, compose_service, render, baseline):
     env = compose_service["environment"]
     sentinel = f"SENTINEL_{env_var}"
     ini_keys = [k for k, v in render({**env, env_var: sentinel}).items() if v == sentinel]
     assert len(ini_keys) == 1, f"{env_var} is not used by the image's PalWorldSettings.ini"
-    assert render(env)[ini_keys[0]] == env[env_var]
+    assert baseline[ini_keys[0]] == env[env_var]
 
 
 def test_world_env_has_no_secrets():
