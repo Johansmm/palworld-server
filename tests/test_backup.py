@@ -63,9 +63,14 @@ async def test_run_fails_and_keeps_everything_when_the_server_does_not_save(
     assert len(list(backups_dir.iterdir())) == 5
 
 
-async def test_run_leaves_no_partial_file_when_archiving_fails(saved_dir, backups_dir, fake_server):
-    # An unreadable save file makes tar fail halfway through the archive.
-    (saved_dir / "SaveGames/0/W/Level.sav").chmod(0)
-    with pytest.raises(PermissionError):
+async def test_run_leaves_no_partial_file_when_archiving_fails(
+    saved_dir, backups_dir, fake_server, monkeypatch
+):
+    def full_disk(*args, **kwargs):
+        raise OSError("No space left on device")
+
+    # The archive file is already open when adding the saves fails.
+    monkeypatch.setattr(tarfile.TarFile, "add", full_disk)
+    with pytest.raises(OSError):
         await backup.run(fake_server, saved_dir, backups_dir, keep=10)
     assert not list(backups_dir.glob("*.partial"))
