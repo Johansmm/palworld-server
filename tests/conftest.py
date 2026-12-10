@@ -9,8 +9,19 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 
 from docker import Docker
+from palbot import PalBot
 
 AUTH = aiohttp.encode_basic_auth("admin", "secret")
+ENV = {
+    "PALBOT_TOKEN": "x",
+    "DISCORD_GUILD_ID": "1",
+    "DISCORD_BACKUP_CHANNEL_ID": "2",
+    "BACKUP_KEEP": "20",
+    "AUTO_STOP_MINUTES": "2",
+    "DOCKER_API_URL": "http://docker",
+    "REST_API_URL": "http://rest",
+    "ADMIN_PASSWORD": "x",
+}
 
 
 class FakeServer:
@@ -112,3 +123,24 @@ def apis() -> FakeApis:
 async def docker(apis):
     async with TestServer(apis.app) as test_server, aiohttp.ClientSession() as session:
         yield Docker(session, str(test_server.make_url("/v1.44")))
+
+
+@pytest.fixture
+def env(monkeypatch):
+    for name, value in ENV.items():
+        monkeypatch.setenv(name, value)
+
+
+@pytest.fixture
+def bot(env, fake_server):
+    # Building the client doesn't connect: only run() does.
+    client = PalBot()
+    client.server = fake_server
+    client.stops = []
+
+    async def stop_server(reason: str) -> str:
+        client.stops.append(reason)
+        return reason
+
+    client.stop_server = stop_server
+    return client
