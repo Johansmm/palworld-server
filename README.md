@@ -11,6 +11,7 @@ From Discord, with PalBot:
 | `/start` | Starts the server (updates the game if needed) and shows the address to connect to. |
 | `/stop` | Backs up, saves and stops; posts the backup to the backups channel. Refused while players are online, unless `force:yes`. |
 | `/status` | Stopped or running, players online with their level, address. |
+| `/shutdown confirm:yes` | Shuts the PC down after `SHUTDOWN_DELAY` seconds. Refused while the server runs or someone is logged in to Windows. |
 
 The server also stops by itself after `AUTO_STOP_MINUTES` with no players (same as `/stop`).
 
@@ -29,6 +30,6 @@ docker compose logs -f bot        # PalBot logs
 - `.env`: secrets and local settings (git-ignored).
 - `data/main`, `data/test`: server files and saves (git-ignored).
 - `bot/`: PalBot. It controls the server through `docker-proxy`, which only allows inspect,
-  start and stop on the `palworld` container.
+  start and stop on the `palworld` container, and running the `pc-shutdown` container.
 
 Setup from scratch: [docs/setup.md](docs/setup.md).

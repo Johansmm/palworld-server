@@ -20,6 +20,14 @@ class Docker:
             if resp.status != 304:
                 resp.raise_for_status()
 
+    async def wait(self, name: str, timeout: float) -> int:
+        """Exit code of the container, once it has stopped."""
+        async with self.session.post(
+            f"{self.url}/containers/{name}/wait", timeout=aiohttp.ClientTimeout(total=timeout)
+        ) as resp:
+            resp.raise_for_status()
+            return (await resp.json())["StatusCode"]
+
 
 def container_env(container: dict) -> dict[str, str]:
     return dict(var.split("=", 1) for var in container["Config"]["Env"])

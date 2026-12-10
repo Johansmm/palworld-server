@@ -3,6 +3,8 @@
 ## Requirements
 
 - WSL 2 with systemd and `networkingMode=mirrored` in `%UserProfile%\.wslconfig`.
+- WSL started at boot by a task that keeps a `wsl.exe` session open (for example
+  `wsl.exe -d Ubuntu --exec sleep infinity`): `/shutdown` reaches Windows through it.
 - Docker Engine inside WSL, enabled at boot.
 
 ## Windows firewall
@@ -38,9 +40,9 @@ Remove: `Remove-NetFirewallHyperVRule -Name 'Palworld-8211-UDP'`.
 ## Repo
 
 ```sh
-cp .env.example .env       # fill in secrets and IDs
-docker compose create      # server (stays stopped), bot and docker-proxy; builds the bot
-docker compose up -d bot   # starts the bot and docker-proxy; both restart with Docker
+cp .env.example .env                        # fill in secrets and IDs
+docker compose --profile shutdown create    # all containers (the server stays stopped); builds the bot
+docker compose up -d bot                    # starts the bot and docker-proxy; both restart with Docker
 ```
 
 ## Change a game setting

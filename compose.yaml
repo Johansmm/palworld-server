@@ -67,7 +67,8 @@ services:
       - default
       - docker-api
 
-  # Filters the Docker API: the bot may only inspect, start and stop palworld.
+  # Filters the Docker API: the bot may only inspect, start and stop palworld, and start,
+  # wait for and inspect the pc-shutdown container.
   docker-proxy:
     image: wollomatic/socket-proxy:1.14.0
     container_name: palbot-docker-proxy
@@ -83,14 +84,50 @@ services:
       - "-loglevel=info"
       - "-listenip=0.0.0.0"
       - "-allowfrom=palbot"
-      - "-allowGET=^(/v1\\.[0-9]+)?/containers/palworld/json$"
-      - "-allowPOST=^(/v1\\.[0-9]+)?/containers/palworld/(start|stop)$"
+      - "-allowGET=^(/v1\\.[0-9]+)?/containers/(palworld|palbot-shutdown)/json$"
+      - "-allowPOST=^(/v1\\.[0-9]+)?/containers/(palworld/(start|stop)|palbot-shutdown/(start|wait))$"
       - "-watchdoginterval=300"
       - "-stoponwatchdog"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
       - docker-api
+
+  # /shutdown: the bot starts this one-shot container; it can't change what it runs.
+  # Exit codes: 0 shutting down, 10 refused (someone uses Windows or it can't be checked).
+  pc-shutdown:
+    image: alpine:3.22.8
+    container_name: palbot-shutdown
+    # Never started by `docker compose up`; created once with --profile shutdown.
+    profiles:
+      - shutdown
+    restart: "no"
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges
+      # WSL talks to Windows over vsock, which Docker's default seccomp profile blocks.
+      - seccomp=unconfined
+    environment:
+      # Seconds Windows waits before shutting down (PalBot reads it from here).
+      SHUTDOWN_DELAY: ${SHUTDOWN_DELAY:-60}
+    volumes:
+      - /mnt/c/Windows/System32/whoami.exe:/win/whoami.exe:ro
+      - /mnt/c/Windows/System32/quser.exe:/win/quser.exe:ro
+      - /mnt/c/Windows/System32/shutdown.exe:/win/shutdown.exe:ro
+      # Sockets of the open wsl.exe sessions (the boot task keeps one open); only live ones work.
+      - /run/WSL:/run/WSL:ro
+    command:
+      - sh
+      - -c
+      - |
+        # Find a live wsl.exe session to reach Windows.
+        for s in /run/WSL/*_interop; do WSL_INTEROP=$$s /win/whoami.exe >/dev/null 2>&1 && export WSL_INTEROP=$$s; done
+        # quser exits 1 only when nobody is logged in to Windows.
+        /win/quser.exe >/dev/null 2>&1; [ $$? = 1 ] || exit 10
+        exec /win/shutdown.exe /s /t "$$SHUTDOWN_DELAY" /c "PalBot: shutdown requested from Discord"
 
 networks:
   # Internal only: no internet, no host ports. Bot <-> proxy.

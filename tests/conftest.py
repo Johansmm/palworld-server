@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 import subprocess
@@ -40,6 +41,7 @@ class FakeApis:
         self.running = True
         self.env = ["PORT=8211", "PUBLIC_PORT=28211"]
         self.start_status = 204
+        self.shutdown_code: int | None = 0
         self.calls: list[tuple[str, str]] = []
         self.app = web.Application()
         self.app.router.add_route("*", "/{tail:.*}", self.handle)
@@ -59,6 +61,15 @@ class FakeApis:
                 return web.Response(status=self.start_status)
             case ("POST", "/v1.44/containers/palworld/stop"):
                 return web.Response(status=204)
+            case ("POST", "/v1.44/containers/palbot-shutdown/start"):
+                return web.Response(status=204)
+            case ("POST", "/v1.44/containers/palbot-shutdown/wait"):
+                # None: the container never exits.
+                if self.shutdown_code is None:
+                    await asyncio.sleep(60)
+                return web.json_response({"StatusCode": self.shutdown_code})
+            case ("GET", "/v1.44/containers/palbot-shutdown/json"):
+                return web.json_response({"Config": {"Env": ["PATH=/bin", "SHUTDOWN_DELAY=45"]}})
             case ("POST", "/v1/api/save") if request.headers.get("Authorization") == AUTH:
                 return web.Response(status=200)
             case ("GET", "/v1/api/players") if request.headers.get("Authorization") == AUTH:

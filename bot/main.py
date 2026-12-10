@@ -3,6 +3,7 @@ from typing import Literal
 
 import discord
 
+import shutdown
 from palbot import PalBot
 
 log = logging.getLogger("palbot")
@@ -67,6 +68,23 @@ async def status(interaction: discord.Interaction) -> None:
     await interaction.followup.send(
         f"✅ Running. Online: {who(players)}\nConnect at {await client.address()}"
     )
+
+
+@client.tree.command(
+    name="shutdown",
+    description="Shut down the PC (server stopped, nobody logged in to Windows).",
+    guild=client.guild,
+)
+@discord.app_commands.describe(confirm="Pick yes to shut the PC down.")
+async def shutdown_pc(interaction: discord.Interaction, confirm: Literal["yes"]) -> None:
+    await interaction.response.defer()
+    # Under the lock, so a /start can't slip in between the check and the shutdown.
+    async with client.lock:
+        if await client.server.is_running():
+            await interaction.followup.send("⚠️ Stop the server first with `/stop`.")
+            return
+        answer = await shutdown.request(client.docker)
+    await interaction.followup.send(f"🖥️ {interaction.user.display_name}: {answer}")
 
 
 @client.tree.error
