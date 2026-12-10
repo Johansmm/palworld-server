@@ -24,13 +24,15 @@ ONLINE = [{"name": "Tester"}]
         pytest.param([(DOWN, None)] * 3, [0, 0, 0], id="never-while-stopped"),
     ],
 )
-async def test_auto_stop_after_consecutive_empty_minutes(ticks, stops_after, bot):
+async def test_auto_stop_after_consecutive_empty_minutes(ticks, stops_after, bot, caplog):
     counts = []
     for running, players in ticks:
         bot.server.running, bot.server.online = running, players
         await bot.auto_stop()
         counts.append(len(bot.stops))
     assert counts == stops_after
+    # auto_stop logs and swallows errors: an error must not pass as "no stop".
+    assert not [r for r in caplog.records if r.levelname == "ERROR"]
 
 
 @pytest.mark.parametrize(
