@@ -6,41 +6,12 @@ import backup
 import sync
 from palbot import PalBot
 
+pytestmark = pytest.mark.usefixtures("env")
+
 UP = True
 DOWN = False
 EMPTY: list = []
 ONLINE = [{"name": "Tester"}]
-ENV = {
-    "PALBOT_TOKEN": "x",
-    "DISCORD_GUILD_ID": "1",
-    "DISCORD_BACKUP_CHANNEL_ID": "2",
-    "BACKUP_KEEP": "20",
-    "AUTO_STOP_MINUTES": "2",
-    "DOCKER_API_URL": "http://docker",
-    "REST_API_URL": "http://rest",
-    "ADMIN_PASSWORD": "x",
-}
-
-
-@pytest.fixture(autouse=True)
-def env(monkeypatch):
-    for name, value in ENV.items():
-        monkeypatch.setenv(name, value)
-
-
-@pytest.fixture
-def bot(fake_server):
-    # Building the client doesn't connect: only run() does.
-    client = PalBot()
-    client.server = fake_server
-    client.stops = []
-
-    async def stop_server(reason: str) -> str:
-        client.stops.append(reason)
-        return reason
-
-    client.stop_server = stop_server
-    return client
 
 
 @pytest.mark.parametrize(
