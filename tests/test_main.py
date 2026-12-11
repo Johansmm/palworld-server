@@ -38,6 +38,27 @@ def main(bot, monkeypatch):
 
 
 @pytest.mark.parametrize(
+    ("value", "registered"),
+    [
+        pytest.param(None, False, id="default-off"),
+        pytest.param("true", True, id="on"),
+        pytest.param("false", False, id="off"),
+        pytest.param("yes", False, id="anything-else-off"),
+    ],
+)
+@pytest.mark.usefixtures("env")
+def test_shutdown_command_follows_pc_shutdown(value, registered, monkeypatch):
+    if value is None:
+        monkeypatch.delenv("PC_SHUTDOWN", raising=False)
+    else:
+        monkeypatch.setenv("PC_SHUTDOWN", value)
+    # Commands are registered when main is imported.
+    module = importlib.reload(importlib.import_module("main"))
+    command = module.client.tree.get_command("shutdown", guild=module.client.guild)
+    assert (command is not None) == registered
+
+
+@pytest.mark.parametrize(
     ("force", "stops"),
     [
         pytest.param(None, 0, id="refused-with-players"),

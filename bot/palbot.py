@@ -41,6 +41,8 @@ class PalBot(discord.Client):
         self.backup_channel_id = env_int("DISCORD_BACKUP_CHANNEL_ID") if channel else None
         self.keep = env_int("BACKUP_KEEP")
         self.auto_stop_minutes = env_int("AUTO_STOP_MINUTES")
+        # Enables /shutdown: it needs WSL on Windows.
+        self.pc_shutdown = os.environ.get("PC_SHUTDOWN") == "true"
         self.idle_minutes = 0
         self.server_config = (env("DOCKER_API_URL"), env("REST_API_URL"), env("ADMIN_PASSWORD"))
         # Start, stop and auto-stop never run at the same time.

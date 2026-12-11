@@ -11,7 +11,7 @@ From Discord, with PalBot:
 | `/start` | Starts the server (updates the game if needed) and shows the address to connect to. |
 | `/stop` | Backs up, saves and stops; posts the backup to the backups channel. Refused while players are online, unless `force:yes`. |
 | `/status` | Stopped or running, players online with their level, address. |
-| `/shutdown confirm:yes` | Shuts the PC down after `SHUTDOWN_DELAY` seconds. Refused while the server runs or someone is logged in to Windows. |
+| `/shutdown confirm:yes` | Shuts the PC down after `SHUTDOWN_DELAY` seconds. Refused while the server runs or someone is logged in to Windows. Only with `PC_SHUTDOWN=true`. |
 
 The server also stops by itself after `AUTO_STOP_MINUTES` with no players (same as `/stop`).
 
