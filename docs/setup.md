@@ -6,6 +6,8 @@
 - WSL started at boot by a task that keeps a `wsl.exe` session open (for example
   `wsl.exe -d Ubuntu --exec sleep infinity`): `/shutdown` reaches Windows through it.
 - Docker Engine inside WSL, enabled at boot.
+- Windows never sleeps or hibernates on AC power: a sleeping PC freezes the server and PalBot.
+  `powercfg /change standby-timeout-ac 0` and `powercfg /change hibernate-timeout-ac 0`.
 
 ## Windows firewall
 
