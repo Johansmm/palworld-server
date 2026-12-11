@@ -70,10 +70,9 @@ async def status(interaction: discord.Interaction) -> None:
     )
 
 
-@client.tree.command(
+@discord.app_commands.command(
     name="shutdown",
     description="Shut down the PC (server stopped, nobody logged in to Windows).",
-    guild=client.guild,
 )
 @discord.app_commands.describe(confirm="Pick yes to shut the PC down.")
 async def shutdown_pc(interaction: discord.Interaction, confirm: Literal["yes"]) -> None:
@@ -85,6 +84,11 @@ async def shutdown_pc(interaction: discord.Interaction, confirm: Literal["yes"])
             return
         answer = await shutdown.request(client.docker)
     await interaction.followup.send(f"🖥️ {interaction.user.display_name}: {answer}")
+
+
+# Off by default: the command then doesn't appear in Discord.
+if client.pc_shutdown:
+    client.tree.add_command(shutdown_pc, guild=client.guild)
 
 
 @client.tree.error
