@@ -83,12 +83,16 @@ class PalBot(discord.Client):
             warnings.append(f"⚠️ Backup failed: {err}.")
         await self.server.stop()
         self.idle_minutes = 0
-        if path and self.backup_channel_id:
+        if self.backup_channel_id:
             try:
                 channel = self.get_channel(self.backup_channel_id) or await self.fetch_channel(
                     self.backup_channel_id
                 )
-                await sync.upload(channel, path, self.keep, f"{reason} Backup `{path.name}`.")
+                if path:
+                    await sync.upload(channel, path, self.keep, f"{reason} Backup `{path.name}`.")
+                else:
+                    # An auto-stop answers nobody: report the failure where the backups go.
+                    await channel.send("\n".join([reason, *warnings]))
             except Exception as err:
                 # The server is already stopped and the backup is on disk: only warn.
                 log.exception("backup upload failed")
