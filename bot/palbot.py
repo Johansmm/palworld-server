@@ -44,6 +44,8 @@ class PalBot(discord.Client):
         # Enables /shutdown: it needs WSL on Windows.
         self.pc_shutdown = os.environ.get("PC_SHUTDOWN") == "true"
         self.idle_minutes = 0
+        self.saved_dir = Path("/saved")
+        self.backups_dir = Path("/backups")
         self.server_config = (env("DOCKER_API_URL"), env("REST_API_URL"), env("ADMIN_PASSWORD"))
         # Start, stop and auto-stop never run at the same time.
         self.lock = asyncio.Lock()
@@ -75,13 +77,14 @@ class PalBot(discord.Client):
         """Back up, stop, then post the backup to Discord. Shared by /stop and auto-stop."""
         warnings = []
         try:
-            path = await backup.run(self.server, Path("/saved"), Path("/backups"), self.keep)
+            path = await backup.run(self.server, self.saved_dir, self.backups_dir, self.keep)
         except Exception as err:
             # Stopping still saves the world, so stop anyway and say so.
             log.exception("backup failed")
             path = None
             warnings.append(f"⚠️ Backup failed: {err}.")
         await self.server.stop()
+        (self.backups_dir / backup.CLEAN_STOP).touch()
         self.idle_minutes = 0
         if self.backup_channel_id:
             try:
@@ -98,6 +101,20 @@ class PalBot(discord.Client):
                 log.exception("backup upload failed")
                 warnings.append(f"⚠️ Backup not uploaded to Discord: {err}.")
         return "\n".join([reason, *warnings])
+
+    async def backup_unclean_stop(self) -> str:
+        """Before a start: back up the last autosave if the server last stopped without PalBot
+        (crash, power loss), so a broken start can't take that world with it."""
+        marker = self.backups_dir / backup.CLEAN_STOP
+        if marker.exists() or not self.saved_dir.exists():
+            marker.unlink(missing_ok=True)
+            return ""
+        try:
+            path = await backup.archive(self.saved_dir, self.backups_dir, self.keep)
+        except Exception as err:
+            log.exception("unclean-stop backup failed")
+            return f"\n⚠️ The last stop wasn't clean and its backup failed: {err}."
+        return f"\n🛟 The last stop wasn't clean: backed up `{path.name}` first."
 
     @tasks.loop(minutes=1)
     async def auto_stop(self) -> None:

@@ -24,15 +24,16 @@ async def start(interaction: discord.Interaction) -> None:
                 f"⚠️ Already running. Connect at {await client.address()}"
             )
             return
+        note = await client.backup_unclean_stop()
         await client.server.start()
         if not await client.server.wait_ready(timeout=600):
             await interaction.followup.send(
-                "❌ Started, but not answering after 10 minutes. Check the logs."
+                f"❌ Started, but not answering after 10 minutes. Check the logs.{note}"
             )
             return
     await interaction.followup.send(
         f"🚀 Started by {interaction.user.display_name}. Connect at {await client.address()}\n"
-        f"It stops by itself after {client.auto_stop_minutes} min with no players."
+        f"It stops by itself after {client.auto_stop_minutes} min with no players.{note}"
     )
 
 

@@ -43,10 +43,13 @@ async def test_auto_stop_after_consecutive_empty_minutes(ticks, stops_after, bot
         pytest.param("", 0, id="channel-empty"),
     ],
 )
-async def test_stop_uploads_only_with_a_backup_channel(channel, uploads, monkeypatch, fake_server):
+async def test_stop_uploads_only_with_a_backup_channel(
+    channel, uploads, monkeypatch, fake_server, tmp_path
+):
     monkeypatch.setenv("DISCORD_BACKUP_CHANNEL_ID", channel)
     client = PalBot()
     client.server = fake_server
+    client.backups_dir = tmp_path
     sent = []
 
     async def fake_backup(*args) -> Path:
@@ -73,10 +76,13 @@ async def test_stop_uploads_only_with_a_backup_channel(channel, uploads, monkeyp
         pytest.param("", 0, id="no-channel"),
     ],
 )
-async def test_stop_still_stops_when_the_backup_fails(channel, reports, monkeypatch, fake_server):
+async def test_stop_still_stops_when_the_backup_fails(
+    channel, reports, monkeypatch, fake_server, tmp_path
+):
     monkeypatch.setenv("DISCORD_BACKUP_CHANNEL_ID", channel)
     client = PalBot()
     client.server = fake_server
+    client.backups_dir = tmp_path
     sent = []
 
     async def full_disk(*args) -> Path:
@@ -92,6 +98,29 @@ async def test_stop_still_stops_when_the_backup_fails(channel, reports, monkeypa
     client.fetch_channel = fake_fetch_channel
     answer = await client.stop_server("Stopped.")
     assert fake_server.running is False
+    assert (tmp_path / backup.CLEAN_STOP).exists()
     assert "Backup failed: No space left on device" in answer
     assert len(sent) == reports
     assert all("Backup failed" in text for text in sent)
+
+
+@pytest.mark.parametrize(
+    ("clean_stop", "backups"),
+    [
+        pytest.param(True, 0, id="clean-stop"),
+        pytest.param(False, 1, id="unclean-stop"),
+    ],
+)
+async def test_start_backs_up_after_an_unclean_stop(clean_stop, backups, tmp_path):
+    client = PalBot()
+    client.saved_dir = tmp_path / "Saved"
+    client.backups_dir = tmp_path / "backups"
+    (client.saved_dir / "SaveGames").mkdir(parents=True)
+    (client.saved_dir / "SaveGames/Level.sav").write_text("world")
+    client.backups_dir.mkdir()
+    if clean_stop:
+        (client.backups_dir / backup.CLEAN_STOP).touch()
+    await client.backup_unclean_stop()
+    assert len(list(client.backups_dir.glob("palworld-save-*.tar.gz"))) == backups
+    # The marker is consumed: a crash during this run is unclean again.
+    assert not (client.backups_dir / backup.CLEAN_STOP).exists()
