@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -65,14 +66,32 @@ async def test_stop_uploads_only_with_a_backup_channel(channel, uploads, monkeyp
     assert "not uploaded" not in answer
 
 
-async def test_stop_still_stops_when_the_backup_fails(monkeypatch, fake_server):
+@pytest.mark.parametrize(
+    ("channel", "reports"),
+    [
+        pytest.param("2", 1, id="reported-in-channel"),
+        pytest.param("", 0, id="no-channel"),
+    ],
+)
+async def test_stop_still_stops_when_the_backup_fails(channel, reports, monkeypatch, fake_server):
+    monkeypatch.setenv("DISCORD_BACKUP_CHANNEL_ID", channel)
     client = PalBot()
     client.server = fake_server
+    sent = []
 
     async def full_disk(*args) -> Path:
         raise OSError("No space left on device")
 
+    async def fake_fetch_channel(channel_id: int) -> SimpleNamespace:
+        async def send(text: str) -> None:
+            sent.append(text)
+
+        return SimpleNamespace(send=send)
+
     monkeypatch.setattr(backup, "run", full_disk)
+    client.fetch_channel = fake_fetch_channel
     answer = await client.stop_server("Stopped.")
     assert fake_server.running is False
     assert "Backup failed: No space left on device" in answer
+    assert len(sent) == reports
+    assert all("Backup failed" in text for text in sent)
