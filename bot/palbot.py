@@ -44,6 +44,8 @@ class PalBot(discord.Client):
         # Enables /shutdown: it needs WSL on Windows.
         self.pc_shutdown = os.environ.get("PC_SHUTDOWN") == "true"
         self.idle_minutes = 0
+        self.shown_state = ""
+        self.shown_icon = ""
         self.saved_dir = Path("/saved")
         self.backups_dir = Path("/backups")
         self.server_config = (env("DOCKER_API_URL"), env("REST_API_URL"), env("ADMIN_PASSWORD"))
@@ -100,7 +102,39 @@ class PalBot(discord.Client):
                 # The server is already stopped and the backup is on disk: only warn.
                 log.exception("backup upload failed")
                 warnings.append(f"⚠️ Backup not uploaded to Discord: {err}.")
+        await self.show_state(running=False, players=[])
         return "\n".join([reason, *warnings])
+
+    async def show_state(self, running: bool, players: list | None) -> None:
+        """Show the server state as the bot's Discord status; sent only when it changes."""
+        if not running:
+            text, status = "🔴 Stopped", discord.Status.idle
+        elif players is None:
+            text, status = "⏳ Starting...", discord.Status.online
+        elif players:
+            names = ", ".join(p["name"] for p in players)
+            text, status = f"🟢 {len(players)} online: {names}", discord.Status.online
+        else:
+            text, status = "🟢 Nobody online", discord.Status.online
+        # Only cosmetic: a failure is logged, never breaks a stop or the auto-stop.
+        if text != self.shown_state:
+            try:
+                # Discord caps a custom status at 128 characters.
+                await self.change_presence(
+                    status=status, activity=discord.CustomActivity(text[:128])
+                )
+                self.shown_state = text
+            except Exception:
+                log.exception("status update failed")
+        # The icon also goes in the nickname, which chat shows next to every bot message.
+        icon = text.split()[0]
+        if icon != self.shown_icon and (guild := self.get_guild(self.guild.id)):
+            # Tried once per change: a missing "Change Nickname" permission logs once.
+            self.shown_icon = icon
+            try:
+                await guild.me.edit(nick=f"{guild.me.name} {icon}")
+            except Exception:
+                log.exception("nickname update failed")
 
     async def backup_unclean_stop(self) -> str:
         """Before a start: back up the last autosave if the server last stopped without PalBot
@@ -121,8 +155,11 @@ class PalBot(discord.Client):
         # Under the lock: waits for a /start or /stop in progress, then sees the real state.
         async with self.lock:
             try:
+                running = await self.server.is_running()
+                players = await self.server.players() if running else []
+                await self.show_state(running, players)
                 # A running server whose REST API doesn't answer (stuck update) counts as empty.
-                if not await self.server.is_running() or await self.server.players():
+                if not running or players:
                     self.idle_minutes = 0
                     return
                 self.idle_minutes += 1
@@ -131,3 +168,8 @@ class PalBot(discord.Client):
                     log.info(await self.stop_server(reason))
             except Exception:
                 log.exception("auto-stop failed")
+
+    @auto_stop.before_loop
+    async def wait_for_discord(self) -> None:
+        # The status can only be set once connected to Discord.
+        await self.wait_until_ready()

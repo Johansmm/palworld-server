@@ -124,3 +124,20 @@ async def test_start_backs_up_after_an_unclean_stop(clean_stop, backups, tmp_pat
     assert len(list(client.backups_dir.glob("palworld-save-*.tar.gz"))) == backups
     # The marker is consumed: a crash during this run is unclean again.
     assert not (client.backups_dir / backup.CLEAN_STOP).exists()
+
+
+@pytest.mark.parametrize(
+    ("running", "players", "text"),
+    [
+        pytest.param(False, [], "🔴 Stopped", id="stopped"),
+        pytest.param(True, None, "⏳ Starting...", id="starting"),
+        pytest.param(True, [], "🟢 Nobody online", id="empty"),
+        pytest.param(True, ONLINE, "🟢 1 online: Tester", id="players"),
+    ],
+)
+async def test_auto_stop_shows_the_server_state_once(running, players, text, bot):
+    bot.server.running, bot.server.online = running, players
+    await bot.auto_stop()
+    await bot.auto_stop()
+    assert bot.presences == [text]
+    assert bot.nicks == [f"PalBot {text.split()[0]}"]
