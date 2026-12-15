@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+from types import SimpleNamespace
 
 import aiohttp
 import pytest
@@ -145,5 +146,16 @@ def bot(env, fake_server):
         client.stops.append(reason)
         return reason
 
+    async def change_presence(**kwargs) -> None:
+        client.presences.append(kwargs["activity"].name)
+
+    async def edit(nick: str) -> None:
+        client.nicks.append(nick)
+
+    me = SimpleNamespace(name="PalBot", edit=edit)
     client.stop_server = stop_server
+    client.presences = []
+    client.nicks = []
+    client.change_presence = change_presence
+    client.get_guild = lambda guild_id: SimpleNamespace(me=me)
     return client
