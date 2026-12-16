@@ -1,6 +1,18 @@
 # Palworld server
 
-Palworld dedicated server (`thijsvanloef/palworld-server-docker:v2.8.1`) in Docker on WSL 2.
+[![CI](https://github.com/Johansmm/palworld-server/actions/workflows/ci.yml/badge.svg)](https://github.com/Johansmm/palworld-server/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+A Palworld dedicated server for a few friends, run with Docker on a Windows PC (WSL 2) and controlled from Discord. The server only runs while someone plays: friends start it with a Discord command, and it stops and backs itself up when the last player leaves. Everything needed to rebuild it from scratch is in this repo: the gameplay settings, the Discord bot and the setup guide.
+
+## How it works
+
+`compose.yaml` runs the [docker Palworld server](https://github.com/thijsvanloef/palworld-server-docker/releases/tag/2.8.1), and PalBot: a small Discord bot that starts, stops and backs up the server.
+
+- **Server**: stopped by default; PalBot starts it on `/start` and stops it when nobody plays.
+- **Backups**: every stop archives the world to `data/main/backups` and posts it to a private Discord channel. After a crash or power loss, the next `/start` backs up the last autosave first.
+- **Status**: PalBot's nickname shows the server state next to its messages (`PalBot 🟢`, `PalBot 🔴`).
+- **Security**: PalBot never gets the Docker socket. A proxy only lets it inspect, start and stop the server, and start the one-shot `pc-shutdown` container.
 
 ## Daily use
 
@@ -27,9 +39,22 @@ docker compose logs -f bot        # PalBot logs
 ## Files
 
 - `world.env`: gameplay settings (source of truth for `PalWorldSettings.ini`).
-- `.env`: secrets and local settings (git-ignored).
+- `.env`: secrets and local settings (git-ignored); see `.env.example`.
 - `data/main`, `data/test`: server files and saves (git-ignored).
-- `bot/`: PalBot. It controls the server through `docker-proxy`, which only allows inspect,
-  start and stop on the `palworld` container, and running the `pc-shutdown` container.
+- `bot/`: PalBot.
 
-Setup from scratch: [docs/setup.md](docs/setup.md).
+Setup from scratch, backups and restore: [docs/setup.md](docs/setup.md).
+
+## Troubleshooting
+
+- **Friends can't connect**: check the router rule (UDP, this PC's IP), `PUBLIC_PORT` in `.env` and the Windows firewall rule ([docs/setup.md](docs/setup.md)).
+- **`/shutdown` is refused with nobody logged in**: someone logged off Windows, which breaks WSL's access to Windows. Run `wsl --shutdown` in PowerShell to recover; lock the session (Win+L) instead of logging off.
+- **The server freezes after a while with nobody at the PC**: Windows went to sleep. Disable sleep on AC power ([docs/setup.md](docs/setup.md#requirements)).
+
+## Development
+
+```sh
+uv sync --group dev
+uv run ruff check && uv run ruff format --check
+uv run pytest
+```
